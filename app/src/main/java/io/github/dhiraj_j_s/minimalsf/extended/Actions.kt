@@ -6,7 +6,7 @@ package io.github.dhiraj_j_s.minimalsf.extended
  * The request (an Intent to [ActionActivity]) carries:
  *   action     one of the constants below
  *   package    the app's package name
- *   component  "package/Class" of the activity to open (freeform only)
+ *   component  "package/Class" of the activity to open (freeform and [OPEN_ACTIVITY] only)
  *   user       Android user id (0 = main, others = work profile, dual apps...)
  *   label      the app's name, for messages
  */
@@ -19,7 +19,11 @@ object Actions {
     const val FREEZE = "freeze"
     const val UNFREEZE = "unfreeze"
     const val FREEFORM = "freeform"
-    /** Shown alone when neither Shizuku nor root mode is available: opens the plugin's setup screen. */
+    /** Lists the app's activities ([ActivitiesActivity]). Needs no Shizuku or root. */
+    const val ACTIVITIES = "activities"
+    /** Opens one activity, from that list or saved in MinimalSF, when Android won't let the app open it itself. */
+    const val OPEN_ACTIVITY = "open_activity"
+    /** Shown when neither Shizuku nor root mode is available: opens the plugin's setup screen. */
     const val SETUP = "setup"
 
     /**
@@ -33,6 +37,7 @@ object Actions {
     /** The menu, in order. Add new actions here (and their command in [argv]). */
     val MENU = listOf(
         Def(FREEFORM, "open in freeform", "ic_window"),
+        Def(ACTIVITIES, "show activities", "ic_activities", needsShizuku = false),
         Def(FORCE_STOP, "force stop", "ic_stop"),
         Def(CLEAR_CACHE, "clear cache", "ic_sweep", rootOnly = true),
         Def(CLEAR_DATA, "clear data", "ic_clear_data", Triple("clear data?",
@@ -42,6 +47,12 @@ object Actions {
             "it stops running and disappears from the launcher until you unfreeze it in the MinimalSF Extended app. its files and data are kept.",
             "freeze"))
     )
+
+    /**
+     * Clears every app's cache at once, from the plugin's own screen. Android itself does it when asked
+     * to free more space than the phone has, so unlike a single app's cache it doesn't need root.
+     */
+    val TRIM_CACHES = arrayOf("pm", "trim-caches", "999999999999999")
 
     private val PACKAGE = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
     private val CLASS = Regex("^[A-Za-z0-9_.$]+$")
@@ -55,30 +66,35 @@ object Actions {
 
     /** Why [action] can't run on [pkg], or null if it can. */
     fun refusal(action: String, pkg: String): String? = when {
-        action != FREEFORM && action != UNFREEZE && isProtected(pkg) -> "not allowed for this app"
+        action != FREEFORM && action != ACTIVITIES && action != OPEN_ACTIVITY && action != UNFREEZE && isProtected(pkg) -> "not allowed for this app"
         else -> null
     }
 
     /**
      * True only for the exact command shapes [argv] builds, with checked values. The privileged side
      * (ShellService in Shizuku's process, and Root) checks every command against this, so even code
-     * that somehow reached it could only force stop, clear, freeze / unfreeze or open an app.
+     * that somehow reached it could only force stop, clear, freeze / unfreeze or open an app, or clear all caches.
      */
     fun isAllowedCommand(argv: Array<String>): Boolean {
         val a = argv.toList()
         fun user(i: Int) = a.getOrNull(i)?.toIntOrNull()?.let { it >= 0 && it.toString() == a[i] } == true
         fun pkg(i: Int) = validPackage(a.getOrNull(i))
         return when {
+            argv.contentEquals(TRIM_CACHES) -> true
             a.size == 5 && a[0] == "am" && a[1] == "force-stop" && a[2] == "--user" && user(3) && pkg(4) -> true
             a.size == 5 && a[0] == "pm" && a[1] in setOf("clear", "disable-user", "enable") && a[2] == "--user" && user(3) && pkg(4) -> true
+            a.size == 6 && a[0] == "am" && a[1] == "start" && a[2] == "--user" && user(3) && a[4] == "-n" ->
+                validComponent(a[5], a[5].substringBefore('/'))
             a.size == 8 && a[0] == "am" && a[1] == "start" && a[2] == "--user" && user(3) && a[4] == "--windowingMode" &&
-                a[5] == "5" && a[6] == "-n" -> {
-                val (p, cls) = a[7].split('/', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-                validPackage(p) && CLASS.matches(cls) && cls.isNotEmpty()
-            }
+                a[5] == "5" && a[6] == "-n" ->
+                validComponent(a[7], a[7].substringBefore('/'))
             else -> false
         }
     }
+
+    /** Whether [component] is a well-formed "package/Class" inside [pkg]. */
+    fun validComponent(component: String?, pkg: String) = component != null && validPackage(pkg) &&
+        component.substringBefore('/') == pkg && CLASS.matches(component.substringAfter('/', ""))
 
     /** The command for [action], or null if the request is invalid. Clear cache has no command (see ShellService). */
     fun argv(action: String, pkg: String, component: String?, user: Int): Array<String>? {
@@ -90,11 +106,11 @@ object Actions {
             FREEZE -> arrayOf("pm", "disable-user", "--user", u, pkg)
             UNFREEZE -> arrayOf("pm", "enable", "--user", u, pkg)
             FREEFORM -> {
-                val cls = component?.substringAfter('/', "") ?: return null
-                if (component.substringBefore('/') != pkg || !CLASS.matches(cls)) return null
+                if (!validComponent(component, pkg)) return null
                 // Windowing mode 5 = freeform
-                arrayOf("am", "start", "--user", u, "--windowingMode", "5", "-n", "$pkg/$cls")
+                arrayOf("am", "start", "--user", u, "--windowingMode", "5", "-n", component!!)
             }
+            OPEN_ACTIVITY -> if (validComponent(component, pkg)) arrayOf("am", "start", "--user", u, "-n", component!!) else null
             else -> null
         }
     }

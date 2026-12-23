@@ -40,8 +40,8 @@ class ActionsProvider : ContentProvider() {
         usable.filter { Settings.actionShown(ctx, it.id) }.forEach { d ->
             cursor.addRow(arrayOf(d.id, d.label, d.icon, d.confirm?.first, d.confirm?.second, d.confirm?.third, API))
         }
-        // Nothing works yet: offer the way to set it up instead of an empty menu
-        if (usable.isEmpty()) cursor.addRow(arrayOf(Actions.SETUP, "set up Shizuku or root…", "ic_setup", null, null, null, API))
+        // Neither Shizuku nor root works yet: offer the way to set it up
+        if (usable.none { it.needsShizuku }) cursor.addRow(arrayOf(Actions.SETUP, "set up Shizuku or root…", "ic_setup", null, null, null, API))
         return cursor
     }
 

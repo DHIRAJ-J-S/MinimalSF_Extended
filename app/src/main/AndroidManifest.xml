@@ -9,9 +9,17 @@
         android:label="use MinimalSF Extended"
         android:description="@string/permission_desc" />
 
+    <!-- To open MinimalSF's "add to all apps" screen, which only accepts apps with this -->
+    <uses-permission android:name="io.github.dhiraj_j_s.minimalsf.permission.EXTENDED" />
+
     <queries>
         <package android:name="io.github.dhiraj_j_s.minimalsf" />
         <package android:name="moe.shizuku.privileged.api" />
+        <!-- "show activities" reads the activities of apps that have an icon in the launcher -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application
@@ -46,6 +54,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- An app's activities; opened by the action screen above -->
+        <activity
+            android:name=".ActivitiesActivity"
+            android:exported="false"
+            android:taskAffinity="io.github.dhiraj_j_s.minimalsf.extended.activities"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- The menu MinimalSF shows under "extended…"; only MinimalSF can read it -->
         <provider

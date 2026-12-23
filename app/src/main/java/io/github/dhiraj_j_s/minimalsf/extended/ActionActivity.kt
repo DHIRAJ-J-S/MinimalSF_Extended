@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Process
 import android.text.format.Formatter
 import android.widget.Toast
 import rikka.shizuku.Shizuku
@@ -30,10 +31,22 @@ class ActionActivity : Activity() {
         if (intent.getStringExtra("action") == Actions.SETUP) return openSetup(null)
         if (!Actions.validPackage(pkg)) return done("invalid app")
         Actions.refusal(action, pkg)?.let { return done(it) }
+        if (action == Actions.ACTIVITIES) {
+            // Android only shows an app the activities of apps in its own profile
+            if (user != Process.myUid() / 100_000) return done("only works for apps in the main profile")
+            // In a task of its own: left in this one, the list would come back behind every later action
+            startActivity(Intent(this, ActivitiesActivity::class.java).putExtra("package", pkg).putExtra("label", label)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            return done(null)
+        }
         if (action != Actions.CLEAR_CACHE && Actions.argv(action, pkg, component, user) == null) return done("unknown action")
 
         // Shizuku if it's running and allowed, otherwise root mode if it's turned on
         Shell.backend(this)?.let { return perform(it, action, pkg, component, user, label) }
+
+        // Asking for Shizuku wouldn't help here, unless it was started with root
+        if (action == Actions.OPEN_ACTIVITY && Shell.state() != Shell.State.NO_PERMISSION)
+            return openSetup("$label is private - needs root mode")
 
         when (Shell.state()) {
             Shell.State.NOT_RUNNING -> openSetup("start Shizuku, or turn on root mode")
@@ -75,6 +88,8 @@ class ActionActivity : Activity() {
             done(when {
                 failed && action == Actions.FREEFORM ->
                     "couldn't open in a window - turn on freeform windows in developer options"
+                failed && action == Actions.OPEN_ACTIVITY ->
+                    if (Shell.canClearCache(this)) "couldn't open $label" else "$label is private - needs root"
                 failed -> "failed: ${out.lineSequence().firstOrNull() ?: code}"
                 action == Actions.FORCE_STOP -> "force stopped $label"
                 action == Actions.CLEAR_DATA -> "cleared data of $label"

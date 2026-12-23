@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.format.Formatter
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -24,6 +25,7 @@ class MainActivity : Activity() {
 
     private lateinit var content: LinearLayout
     private var infoOpen = false
+    private var clearing = false
 
     private val onBinder = Shizuku.OnBinderReceivedListener { runOnUiThread { render() } }
     private val onBinderDead = Shizuku.OnBinderDeadListener { runOnUiThread { render() } }
@@ -83,6 +85,15 @@ class MainActivity : Activity() {
             }
         }
 
+        section("cache")
+        val backend = Shell.backend(this)
+        text("clear every app's temporary files at once. your files, accounts and settings are kept.", 14f, TEXT)
+        when {
+            clearing -> text("clearing…", 14f, GREY, top = 12)
+            backend != null -> button("clear all caches") { clearAllCaches(backend) }
+            else -> text("needs Shizuku or root mode", 13f, GREY, top = 6)
+        }
+
         section("frozen apps")
         val frozen = Frozen.list(this)
         if (frozen.isEmpty()) text("none - apps you freeze show up here, since they disappear from the launcher", 13f, GREY)
@@ -101,12 +112,14 @@ class MainActivity : Activity() {
         }
         if (infoOpen) {
             text("actions", 12f, Color.WHITE, top = 8)
-            text("all need Shizuku or root mode", 12f, GREY, top = 2)
+            text("all except show activities need Shizuku or root mode", 12f, GREY, top = 2)
             listOf(
                 "open in freeform" to "open the app in a floating window",
+                "show activities" to "list the app's screens and open any of them (private ones need root)",
                 "force stop" to "close the app completely",
                 "clear data" to "reset the app, like a fresh install (asks first)",
                 "clear cache" to "delete the app's temporary files (root, or Shizuku started with root)",
+                "clear all caches" to "every app at once, with the button above (no root needed)",
                 "freeze" to "disable the app without uninstalling it (files and data are kept)"
             ).forEach { (name, what) -> text("$name - $what", 13f, TEXT, top = 6) }
 
@@ -117,6 +130,18 @@ class MainActivity : Activity() {
                 "apps' built-in shortcuts in search" to "find shortcuts like \"new chat\" or \"new incognito tab\" by typing"
             ).forEach { (name, what) -> text("$name - $what", 13f, TEXT, top = 6) }
             text("coloured icons, the hidden search bar and auto-launch are now in MinimalSF itself (1.3.4+)", 12f, GREY, top = 10)
+        }
+    }
+
+    private fun clearAllCaches(backend: Backend) {
+        clearing = true; render()
+        val before = filesDir.usableSpace
+        backend.run(Actions.TRIM_CACHES) { code, out ->
+            clearing = false
+            val freed = (filesDir.usableSpace - before).coerceAtLeast(0)
+            Toast.makeText(this, if (code == 0) "cleared ${Formatter.formatShortFileSize(this, freed)} of cache"
+                else "couldn't clear caches: ${out.lineSequence().firstOrNull()}", Toast.LENGTH_LONG).show()
+            render()
         }
     }
 
@@ -189,7 +214,7 @@ class MainActivity : Activity() {
         })
     }
 
-    private companion object {
+    companion object {
         /**
          * The same mono font MinimalSF uses, loaded from its file: some ROMs (Samsung font styles,
          * EvolutionX and other custom font overlays) point the system "monospace" at a sans font.
@@ -201,7 +226,7 @@ class MainActivity : Activity() {
             } ?: Typeface.MONOSPACE
         }
         const val LAUNCHER = "io.github.dhiraj_j_s.minimalsf"
-        const val SHIZUKU = "moe.shizuku.privileged.api"
+        private const val SHIZUKU = "moe.shizuku.privileged.api"
         val TEXT = Color.parseColor("#FFCCCCCC")
         val GREY = Color.parseColor("#FF808080")
         val GREEN = Color.parseColor("#FF66BB6A")

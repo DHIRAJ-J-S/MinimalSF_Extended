@@ -2,7 +2,7 @@
 
 **Power-user actions and extra options for the [MinimalSF launcher](https://github.com/DHIRAJ-J-S/MinimalSF_Launcher).**
 
-A tiny plugin that adds force stop, clear data, freeze and more to MinimalSF's long press menu, plus extras like coloured icons, so the launcher itself stays minimal. Install it only if you want these; without it, MinimalSF is unchanged.
+A tiny plugin that adds force stop, clear data, freeze and more to MinimalSF's long press menu, plus apps' built-in shortcuts in search, so the launcher itself stays minimal. Install it only if you want these; without it, MinimalSF is unchanged.
 
 <a href="https://github.com/DHIRAJ-J-S/MinimalSF_Extended/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="54"></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/DHIRAJ-J-S/MinimalSF_Extended"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54"></a>
@@ -30,10 +30,13 @@ Long press any app in MinimalSF → **extended…**
 | Action | What it does |
 |---|---|
 | 🪟 Open in freeform | Opens the app in a floating window |
+| 📑 Show activities | Lists the app's screens (activities), with a search box; tap one to open it, or hold one to add it to MinimalSF's all apps under your own name. Works without Shizuku or root, except for private activities, which need root |
 | ⏹️ Force stop | Closes the app completely |
 | 🧹 Clear cache | Deletes the app's temporary files (root only) |
 | 🗑️ Clear data | Resets the app like a fresh install (asks first) |
 | ❄️ Freeze | Disables the app without uninstalling it; its files and data are kept |
+
+**Clear all caches** clears every app's temporary files at once, with a button on the plugin's own screen. Unlike clearing one app's cache, it works with Shizuku alone.
 
 Frozen apps disappear from the launcher, so the plugin's own screen lists them, with an **unfreeze** button for each.
 
@@ -56,11 +59,11 @@ These don't need Shizuku or root. Coloured icons, the hidden search bar and auto
 ## 📋 Requirements
 
 - **MinimalSF 1.3.2 or newer.** That's all the [extended menu](#-extended-menu) needs.
-- For the **actions**, one of these:
+- For the **actions** (all but show activities), one of these:
   - **[Shizuku](https://shizuku.rikka.app/)**, a fork of it, or **Sui**: works without root (wireless debugging)
   - **Root** (Magisk, KernelSU, APatch...), using the plugin's **root mode**
 
-Clear cache needs root: root mode, or Shizuku started with root.
+Clearing a single app's cache needs root: root mode, or Shizuku started with root.
 
 ---
 
@@ -79,7 +82,7 @@ Shizuku is used whenever it's running; root mode is the fallback. The menu only 
 ## 🛡️ Safety
 
 - **Only MinimalSF can use it.** Its action screen and menu are locked to apps signed with the same key. Anything else, including `adb`, is refused, and each app checks the other's signature at run time.
-- **A fixed list of commands.** It can only run `am force-stop`, `pm clear`, `pm disable-user`, `pm enable` and `am start --windowingMode 5`, for one checked app at a time. Nothing else gets through, even if something got past the lock above.
+- **A fixed list of commands.** It can only run `am force-stop`, `pm clear`, `pm disable-user`, `pm enable` and `am start` (one named activity, normally or with `--windowingMode 5`), for one checked app at a time, and `pm trim-caches` for clear all caches. Nothing else gets through, even if something got past the lock above.
 - **No shell tricks.** App names are checked before use, and commands run without a shell (Shizuku) or with every value quoted (root).
 - **Clear cache never follows links,** so an app can't point its cache at system files.
 - **Off limits:** the system, Settings, Shizuku and MinimalSF can't be stopped, cleared or frozen.

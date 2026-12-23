@@ -1,0 +1,3 @@
+- Show activities: open any of an app's screens, or hold one to add it to MinimalSF's all apps (needs MinimalSF 1.3.5)
+- Clear all caches at once, with Shizuku or root
+- Private activities open in root mode
