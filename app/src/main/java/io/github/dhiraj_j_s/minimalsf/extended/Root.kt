@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Something that can run the plugin's commands with elevated rights: Shizuku ([Shell]) or root ([Root]). */
 interface Backend {
@@ -41,11 +41,18 @@ object Root : Backend {
         } catch (e: Exception) {
             return NOT_FOUND to "su not found"
         }
+        // Reading waits for as long as su runs, so the time limit has to stop su from another thread
+        val timedOut = AtomicBoolean()
+        val stop = Runnable { timedOut.set(true); p.destroy() }
+        main.postDelayed(stop, 60_000)
         return try {
             val out = p.inputStream.bufferedReader().use { it.readText() }
-            if (!p.waitFor(20, TimeUnit.SECONDS)) { p.destroy(); -1 to "timed out" } else p.exitValue() to out.trim()
+            val code = p.waitFor()
+            if (timedOut.get()) -1 to "timed out" else code to out.trim()
         } catch (e: Exception) {
-            -1 to (e.message ?: "su failed")
+            -1 to (if (timedOut.get()) "timed out" else e.message ?: "su failed")
+        } finally {
+            main.removeCallbacks(stop)
         }
     }
 
@@ -61,7 +68,8 @@ object Root : Backend {
     fun check(done: (String?) -> Unit) = async({ su("id -u") }) { code, out ->
         done(when {
             code == 0 && out == "0" -> null
-            code == NOT_FOUND -> "su not found. Is your root app set up?"
+            // KernelSU and APatch hide su from apps that aren't allowed yet, without asking
+            code == NOT_FOUND -> "allow MinimalSF Extended in your root app first (su not found)"
             out == "timed out" -> "no answer from your root app"
             code == 0 -> "su didn't give root"
             else -> "root denied" + out.lineSequence().firstOrNull { it.isNotBlank() }?.let { " ($it)" }.orEmpty()

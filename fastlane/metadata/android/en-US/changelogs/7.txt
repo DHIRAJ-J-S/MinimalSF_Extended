@@ -1,0 +1,5 @@
+- Extra warning before freezing a system app or clearing its data
+- The frozen apps list is read from Android, so it survives clearing or reinstalling the plugin
+- Says so when the phone doesn't support freeform windows
+- Clearer message when KernelSU or APatch hasn't allowed the plugin yet
+- Fixed: a stuck root command hung forever, rotating could run an action twice, some actions were reported as failed when they had worked

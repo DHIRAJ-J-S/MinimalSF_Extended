@@ -38,7 +38,7 @@ Long press any app in MinimalSF → **extended…**
 
 **Clear all caches** clears every app's temporary files at once, with a button on the plugin's own screen. Unlike clearing one app's cache, it works with Shizuku alone.
 
-Frozen apps disappear from the launcher, so the plugin's own screen lists them, with an **unfreeze** button for each.
+Frozen apps disappear from the launcher, so the plugin's own screen lists them, with an **unfreeze** button for each. The list is read from Android, so it's still there after clearing or reinstalling the plugin (except for apps in a work profile or dual apps: unfreeze those before you do).
 
 ---
 
@@ -72,7 +72,7 @@ Clearing a single app's cache needs root: root mode, or Shizuku started with roo
 1. Install MinimalSF Extended and open it. The extended menu works right away; steps 2 and 3 are for the actions.
 2. Either:
    - **Shizuku:** start Shizuku, then tap **allow** in MinimalSF Extended and allow it in Shizuku's prompt.
-   - **Root:** tap **turn on** under root mode and grant root.
+   - **Root:** tap **turn on** under root mode and grant root. KernelSU and APatch don't ask: allow MinimalSF Extended in their app first.
 3. In MinimalSF, long press any app → **extended…**, or open **settings → extended menu**
 
 Shizuku is used whenever it's running; root mode is the fallback. The menu only shows what works right now. With neither, it offers **set up Shizuku or root…**, which opens the plugin.
@@ -85,7 +85,8 @@ Shizuku is used whenever it's running; root mode is the fallback. The menu only 
 - **A fixed list of commands.** It can only run `am force-stop`, `pm clear`, `pm disable-user`, `pm enable` and `am start` (one named activity, normally or with `--windowingMode 5`), for one checked app at a time, and `pm trim-caches` for clear all caches. Nothing else gets through, even if something got past the lock above.
 - **No shell tricks.** App names are checked before use, and commands run without a shell (Shizuku) or with every value quoted (root).
 - **Clear cache never follows links,** so an app can't point its cache at system files.
-- **Off limits:** the system, Settings, Shizuku and MinimalSF can't be stopped, cleared or frozen.
+- **Extra warning for system apps** before freezing one or clearing its data.
+- **Off limits:** core parts of Android (System UI, Settings, the phone service), Shizuku and its forks, and MinimalSF can't be stopped, cleared or frozen.
 - **No tapjacking:** buttons ignore taps while another app draws over the screen.
 - 🚫 **No internet permission**, no ads, no tracking, backups off.
 - 🧪 **Scanned on [VirusTotal](https://www.virustotal.com/gui/file/d1381271ba1f2a5569f735e35e995bf226198b148d26afd8c0aee0d3b286ab97/detection):** 0 detections (v1.2.2).
@@ -101,7 +102,7 @@ Most people never need these, and they need Shizuku or root. Keeping them out of
 No. Android doesn't let a normal app open another app in a window. Tested on Android 15 with every freeform developer option on.
 
 **Do I need the "freeform windows" developer option?**
-Not on the phones tested: One UI (Samsung) through Shizuku, and EvolutionX (Android 15) through Shizuku and root. Some other ROMs may need it.
+Not on the phones tested: One UI (Samsung) through Shizuku, and EvolutionX (Android 15) through Shizuku and root. Some other ROMs, and stock Android, need it; the app opens full screen otherwise, and the plugin tells you.
 
 **New actions and options?**
 They arrive with plugin updates alone: MinimalSF reads both the actions and the extended menu from the plugin. Only options that change how the launcher itself behaves also need a MinimalSF update.

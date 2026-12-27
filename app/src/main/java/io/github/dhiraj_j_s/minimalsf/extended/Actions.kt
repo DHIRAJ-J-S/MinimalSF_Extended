@@ -1,5 +1,9 @@
 package io.github.dhiraj_j_s.minimalsf.extended
 
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+
 /**
  * What MinimalSF can ask for, and the exact `am` / `pm` command for each.
  *
@@ -59,14 +63,32 @@ object Actions {
 
     fun validPackage(pkg: String?) = pkg != null && pkg.length <= 255 && PACKAGE.matches(pkg)
 
-    /** Apps that must never be stopped, cleared or frozen from here: the system, Shizuku and MinimalSF itself. */
-    private fun isProtected(pkg: String) = pkg == "android" || pkg == "com.android.systemui" ||
+    /** Core parts of Android, Shizuku and MinimalSF: never stopped, cleared or frozen from here. */
+    private fun isProtected(c: Context, pkg: String) = pkg == shizukuPackage(c) || pkg == "android" || pkg == "com.android.systemui" ||
         pkg == "com.android.settings" || pkg == "com.android.phone" ||
         pkg == "moe.shizuku.privileged.api" || pkg.startsWith("io.github.dhiraj_j_s.minimalsf")
 
+    /** The installed Shizuku or fork of it, whatever its package name: the app that defines Shizuku's permission. */
+    private fun shizukuPackage(c: Context) = try {
+        c.packageManager.getPermissionInfo("moe.shizuku.manager.permission.API_V23", 0).packageName
+    } catch (_: PackageManager.NameNotFoundException) { null }
+
+    /** Whether [pkg] came with the phone (also when updated since). */
+    fun isSystemApp(c: Context, pkg: String) = try {
+        // MATCH_UNINSTALLED_PACKAGES: also finds it when it's only installed in another profile
+        c.packageManager.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES).flags and ApplicationInfo.FLAG_SYSTEM != 0
+    } catch (_: PackageManager.NameNotFoundException) { false }
+
+    /**
+     * Whether a command failed. `am start` exits with 0 even then and only says so in its output. Only the
+     * start of a line counts: an app or activity can have "Error" in its own name.
+     */
+    fun failed(code: Int, out: String) = code != 0 ||
+        out.lines().any { l -> listOf("Error", "Exception", "Security exception", "java.").any { l.trimStart().startsWith(it) } }
+
     /** Why [action] can't run on [pkg], or null if it can. */
-    fun refusal(action: String, pkg: String): String? = when {
-        action != FREEFORM && action != ACTIVITIES && action != OPEN_ACTIVITY && action != UNFREEZE && isProtected(pkg) -> "not allowed for this app"
+    fun refusal(c: Context, action: String, pkg: String): String? = when {
+        action != FREEFORM && action != ACTIVITIES && action != OPEN_ACTIVITY && action != UNFREEZE && isProtected(c, pkg) -> "not allowed for this app"
         else -> null
     }
 

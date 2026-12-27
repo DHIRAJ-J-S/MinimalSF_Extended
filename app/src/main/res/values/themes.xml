@@ -7,9 +7,12 @@
         <item name="android:colorAccent">@android:color/white</item>
     </style>
 
-    <!-- The action screen shows nothing of its own: only Shizuku's prompt (if needed) and a toast -->
+    <!-- The action screen shows nothing of its own: only a warning or Shizuku's prompt (if needed) and a toast -->
     <style name="Plugin.Invisible" parent="android:Theme.Translucent.NoTitleBar">
         <item name="android:windowNoDisplay">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowAnimationStyle">@null</item>
     </style>
 </resources>

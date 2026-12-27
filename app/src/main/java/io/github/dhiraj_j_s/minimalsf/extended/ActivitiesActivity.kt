@@ -109,8 +109,7 @@ class ActivitiesActivity : Activity() {
         val backend = Shell.backend(this) ?: return toast("private - needs root")
         val argv = Actions.argv(Actions.OPEN_ACTIVITY, pkg, item.component, Process.myUid() / 100_000) ?: return toast("couldn't open it")
         backend.run(argv) { code, out ->
-            // `am start` reports problems in its output but can still exit with 0
-            if (code != 0 || out.contains("Error") || out.contains("Exception"))
+            if (Actions.failed(code, out))
                 toast(if (Shell.canClearCache(this)) "couldn't open it" else "private - needs root")
         }
     }

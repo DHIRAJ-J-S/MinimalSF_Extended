@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Process
+import android.provider.Settings
 import android.text.format.Formatter
 import android.widget.Toast
 import rikka.shizuku.Shizuku
@@ -18,6 +19,7 @@ import rikka.shizuku.Shizuku
 class ActionActivity : Activity() {
 
     private var permissionListener: Shizuku.OnRequestPermissionResultListener? = null
+    private var warning: WarningDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,7 +32,7 @@ class ActionActivity : Activity() {
         if (!Guard.intact(this)) return done("MinimalSF Extended is locked: its permission isn't set up as expected")
         if (intent.getStringExtra("action") == Actions.SETUP) return openSetup(null)
         if (!Actions.validPackage(pkg)) return done("invalid app")
-        Actions.refusal(action, pkg)?.let { return done(it) }
+        Actions.refusal(this, action, pkg)?.let { return done(it) }
         if (action == Actions.ACTIVITIES) {
             // Android only shows an app the activities of apps in its own profile
             if (user != Process.myUid() / 100_000) return done("only works for apps in the main profile")
@@ -41,6 +43,23 @@ class ActionActivity : Activity() {
         }
         if (action != Actions.CLEAR_CACHE && Actions.argv(action, pkg, component, user) == null) return done("unknown action")
 
+        if ((action == Actions.FREEZE || action == Actions.CLEAR_DATA) && Actions.isSystemApp(this, pkg))
+            warnSystemApp(action, label) { start(action, pkg, component, user, label) }
+        else start(action, pkg, component, user, label)
+    }
+
+    private fun warnSystemApp(action: String, label: String, onContinue: () -> Unit) {
+        val freeze = action == Actions.FREEZE
+        warning = WarningDialog(this, "system app",
+            "$label is a system app. ${if (freeze) "freezing it" else "clearing its data"} can stop other apps " +
+                "or parts of your phone from working properly. only continue if you know what you're doing.",
+            if (freeze) "freeze anyway" else "clear anyway", onContinue).apply {
+            setOnCancelListener { finish() }
+            show()
+        }
+    }
+
+    private fun start(action: String, pkg: String, component: String?, user: Int, label: String) {
         // Shizuku if it's running and allowed, otherwise root mode if it's turned on
         Shell.backend(this)?.let { return perform(it, action, pkg, component, user, label) }
 
@@ -65,6 +84,7 @@ class ActionActivity : Activity() {
     }
 
     override fun onDestroy() {
+        warning?.dismiss()
         permissionListener?.let { Shizuku.removeRequestPermissionResultListener(it) }
         super.onDestroy()
     }
@@ -82,12 +102,14 @@ class ActionActivity : Activity() {
         }
         val argv = Actions.argv(action, pkg, component, user) ?: return done("unknown action")
         backend.run(argv) { code, out ->
-            // `am start` reports problems in its output but still exits with 0
-            val failed = code != 0 || out.contains("Error", ignoreCase = true) || out.contains("Exception")
+            val failed = Actions.failed(code, out)
             if (!failed && action == Actions.FREEZE) Frozen.add(this, pkg, user, label)
             done(when {
                 failed && action == Actions.FREEFORM ->
                     "couldn't open in a window - turn on freeform windows in developer options"
+                // Android opens the app full screen then, without an error
+                action == Actions.FREEFORM && !freeformSupported() ->
+                    "opened full screen? turn on freeform windows in developer options"
                 failed && action == Actions.OPEN_ACTIVITY ->
                     if (Shell.canClearCache(this)) "couldn't open $label" else "$label is private - needs root"
                 failed -> "failed: ${out.lineSequence().firstOrNull() ?: code}"
@@ -99,6 +121,10 @@ class ActionActivity : Activity() {
             })
         }
     }
+
+    /** The same check Android makes: the phone declares freeform windows, or the developer option is on. */
+    private fun freeformSupported() = packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT) ||
+        try { Settings.Global.getInt(contentResolver, "enable_freeform_support", 0) != 0 } catch (_: SecurityException) { true }
 
     private fun openSetup(message: String?) {
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

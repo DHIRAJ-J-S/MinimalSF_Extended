@@ -96,7 +96,7 @@ class MainActivity : Activity() {
 
         section("frozen apps")
         val frozen = Frozen.list(this)
-        if (frozen.isEmpty()) text("none - apps you freeze show up here, since they disappear from the launcher", 13f, GREY)
+        if (frozen.isEmpty()) text("none - frozen apps show up here, since they disappear from the launcher", 13f, GREY)
         frozen.forEach { e ->
             row(e.label + if (e.user != 0) " · user ${e.user}" else "", "unfreeze") { unfreeze(e) }
         }
@@ -149,10 +149,10 @@ class MainActivity : Activity() {
         val backend = Shell.backend(this) ?: run { Toast.makeText(this, "start Shizuku or turn on root mode first", Toast.LENGTH_SHORT).show(); return }
         val argv = Actions.argv(Actions.UNFREEZE, e.pkg, null, e.user) ?: return
         backend.run(argv) { code, out ->
-            if (code == 0 && !out.contains("Error")) {
+            if (!Actions.failed(code, out)) {
                 Frozen.remove(this, e.pkg, e.user)
                 Toast.makeText(this, "unfroze ${e.label}", Toast.LENGTH_SHORT).show()
-            } else if (!installed(e.pkg)) {
+            } else if (out.contains("Unknown package")) {
                 Frozen.remove(this, e.pkg, e.user) // uninstalled since
             } else Toast.makeText(this, "failed: $out", Toast.LENGTH_SHORT).show()
             render()
